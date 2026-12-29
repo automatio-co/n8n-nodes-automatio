@@ -1,5 +1,5 @@
 {
-	"name": "@automatio/n8n-nodes-automatio",
+	"name": "@automatio-ai/n8n-nodes-automatio",
 	"version": "0.1.0",
 	"description": "n8n node for Automatio: run AI agent tasks, search the web, read pages and take screenshots",
 	"license": "MIT",

@@ -1,5 +1,5 @@
 {
-	"node": "@automatio/n8n-nodes-automatio.automatio",
+	"node": "@automatio-ai/n8n-nodes-automatio.automatio",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["AI", "Productivity"],

@@ -1,6 +1,6 @@
 <p align="center"><img src="icons/automatio.svg" width="80" alt="Automatio logo"></p>
 
-# @automatio/n8n-nodes-automatio
+# @automatio-ai/n8n-nodes-automatio
 
 This is the official n8n community node for [Automatio](https://automatio.ai). It lets you give work to an AI agent, search the web, read pages and take screenshots in your n8n workflows.
 
@@ -10,7 +10,7 @@ This is the official n8n community node for [Automatio](https://automatio.ai). I
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation. The package name is `@automatio/n8n-nodes-automatio`.
+Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation. The package name is `@automatio-ai/n8n-nodes-automatio`.
 
 ## Operations
 
