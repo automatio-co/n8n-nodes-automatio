@@ -14,6 +14,21 @@ const POLL_INTERVAL_MS = 5_000;
 /** The states in which a task no longer changes by itself. */
 const FINISHED = ['completed', 'failed', 'cancelled', 'awaiting_input'];
 
+/** Automatio says what was refused (`error`) and where it is fixed (`remedy.action`). */
+function refusalOf(error: unknown): { message?: string; action?: string } {
+	const { response, context } = error as {
+		response?: { data?: unknown; body?: unknown };
+		context?: { data?: unknown };
+	};
+	const body = (response?.data ?? response?.body ?? context?.data) as
+		| { error?: unknown; remedy?: { action?: unknown } }
+		| undefined;
+	return {
+		message: typeof body?.error === 'string' ? body.error : undefined,
+		action: typeof body?.remedy?.action === 'string' ? body.remedy.action : undefined,
+	};
+}
+
 export async function automatioRequest(
 	this: IExecuteFunctions,
 	itemIndex: number,
@@ -29,7 +44,12 @@ export async function automatioRequest(
 			json: true,
 		})) as IDataObject;
 	} catch (error) {
-		throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+		const refusal = refusalOf(error);
+		throw new NodeApiError(this.getNode(), error as JsonObject, {
+			itemIndex,
+			...(refusal.message ? { message: refusal.message } : {}),
+			...(refusal.action ? { description: refusal.action } : {}),
+		});
 	}
 }
 

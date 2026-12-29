@@ -131,15 +131,17 @@ test('the credential is sent as a bearer key and tested on /me', () => {
 	assert.equal(credential.properties[0].typeOptions.password, true);
 });
 
-test('an API error keeps its status and message', async () => {
+test('an API error keeps its status and message, and says where it is fixed', async () => {
 	const refused = Object.assign(new Error('Request failed with status code 402'), {
 		httpCode: '402',
-		response: { status: 402, data: { error: 'Not enough credits' } },
+		response: { status: 402, data: { error: 'Not enough credits', remedy: { action: 'Credits are added on the plans page.' } } },
 	});
 	const ctx = context({ resource: 'webPage', operation: 'read', url: 'https://example.com' }, [refused]);
 	await assert.rejects(run(ctx), (error) => {
 		assert.equal(error.constructor.name, 'NodeApiError');
 		assert.equal(error.httpCode, '402');
+		assert.equal(error.message, 'Not enough credits');
+		assert.equal(error.description, 'Credits are added on the plans page.');
 		return true;
 	});
 });

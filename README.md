@@ -27,8 +27,8 @@ The node also works as a tool of n8n's AI Agent node.
 ## Credentials
 
 1. Sign up at [automatio.ai](https://automatio.ai) if you have no account.
-2. Open **Integrations**, then the **API Keys** tab, and create a key. The Task operations need a key that may run the agent. The other operations need the data tools.
-3. Set a daily credit limit for the key if you want one.
+2. Open **Integrations**, then the **API Keys** tab, and press **Generate Key**. For the Task operations, tick **Agent runs**. For Web Search and Web Page, tick **Data tools** as well. A key with nothing ticked calls the data tools only.
+3. Set **Max credits per job** and a **Spend budget** if you want the key to stop at a limit.
 4. In n8n, create an **Automatio API** credential and paste the key. n8n checks it when you save.
 
 Calls are paid with the credits of your Automatio account. Every operation returns what it cost, except Web Search, which returns the results only. Prices are in the [API reference](https://automatio.ai/api-docs).
