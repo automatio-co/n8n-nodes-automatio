@@ -1,11 +1,11 @@
 {
 	"name": "@automatio-ai/n8n-nodes-automatio",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n node for Automatio: run AI agent tasks, search the web, read pages and take screenshots",
 	"license": "MIT",
 	"homepage": "https://github.com/automatio-co/n8n-nodes-automatio#readme",
 	"keywords": ["n8n-community-node-package", "n8n", "automatio", "ai-agent", "web-search", "screenshot"],
-	"author": { "name": "Automatio", "email": "support@automatio.ai", "url": "https://automatio.ai" },
+	"author": { "name": "Automatio", "email": "apps@automatio.ai", "url": "https://automatio.ai" },
 	"repository": { "type": "git", "url": "git+https://github.com/automatio-co/n8n-nodes-automatio.git" },
 	"bugs": { "url": "https://github.com/automatio-co/n8n-nodes-automatio/issues" },
 	"publishConfig": { "access": "public" },
