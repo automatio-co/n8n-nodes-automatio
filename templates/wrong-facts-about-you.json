@@ -1,0 +1,612 @@
+{
+  "name": "Find pages that state wrong facts about your company and get the correction ready to send, with Automatio",
+  "nodes": [
+    {
+      "id": "8879fe8e-bb7a-46ea-af94-5c9dff3ac064",
+      "name": "On the 1st of the month",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a349df10-f80d-49c1-aec9-70e92cbbad83",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "334e03ca-effd-4033-a98f-c84e9d7e9586",
+              "name": "company",
+              "value": "Example Ltd",
+              "type": "string"
+            },
+            {
+              "id": "336fc969-ff00-410e-a296-e125cad2baa5",
+              "name": "website",
+              "value": "https://www.example.com",
+              "type": "string"
+            },
+            {
+              "id": "10c407af-230c-45c2-a3d6-149d2f267d51",
+              "name": "facts",
+              "value": "Lowest paid plan: $29 a month\nFree trial: 14 days, no card\nFounded: 2015\nHeadquarters: Dublin, Ireland",
+              "type": "string"
+            },
+            {
+              "id": "6b66cc92-a2dd-467d-abbe-5cda86f8ddce",
+              "name": "max_pages",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "452b26ef-6628-42f0-a024-25088e53ca0e",
+              "name": "email_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "232f2231-8db6-4acf-ac09-17e2d7f3dc59",
+              "name": "email_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "082e26a4-b7fa-4e4c-abf3-e19075e794bf",
+      "name": "Create the memory table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "wrong_facts_about_us",
+        "columns": {
+          "column": [
+            {
+              "name": "finding_id",
+              "type": "string"
+            },
+            {
+              "name": "page_url",
+              "type": "string"
+            },
+            {
+              "name": "fact",
+              "type": "string"
+            },
+            {
+              "name": "quote",
+              "type": "string"
+            },
+            {
+              "name": "state",
+              "type": "string"
+            },
+            {
+              "name": "found_on",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "f9b90271-4216-4fde-ab21-51b72a4fdc36",
+      "name": "Read earlier findings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "wrong_facts_about_us"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6e71c26d-d8fe-40ab-ac04-65c605abb4da",
+      "name": "Write the task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nif (!String(s.facts).trim()) throw new Error('Settings > facts is empty. Write one true fact per line.');\nconst known = $('Read earlier findings').all().map((i) => i.json).filter((r) => r.page_url && r.state !== 'corrected').map((r) => r.page_url);\nconst goal = [\n  'Today is ' + $now.toFormat('yyyy-MM-dd') + '. Find out what other websites say about the company ' + s.company + ' (' + s.website + ').',\n  'These are the true facts, written by the company itself:', String(s.facts).trim(), '',\n  'Search the web for pages of others that describe the company: directories, comparisons, reviews, articles, partner pages. Open up to ' + s.max_pages + ' of them and read what they state about the facts above.',\n  'Leave out the company\\'s own website, and pages about another company with the same or a similar name. When you are not sure that it is the same company, leave the page out.',\n  known.length ? 'Already reported, choose other pages: ' + [...new Set(known)].slice(0, 40).join(' ') : '',\n  'Report a page only when it states something that cannot be true together with a fact above. A missing fact, another wording or an opinion is not a mistake. An old article that gives a date for its number is not a mistake.', '',\n  'Answer with JSON only, no other text:',\n  '{\"pages_read\":[\"address of every page you opened and read\"],\"wrong\":[{\"page_url\":\"\",\"page_title\":\"\",\"fact\":\"the true fact it contradicts, copied from the list\",\"quote\":\"the wrong passage, 4 to 25 words, copied from the page exactly, letter by letter\",\"how_to_correct\":\"what the page itself offers to correct it: an edit link, a claim button, a contact address, or empty\"}],\"not_checked\":\"what you could not check and why, in one sentence, or empty\"}',\n  'Inside a text use single quotes, never double quotes, so that the JSON stays valid.',\n].filter((l) => l !== null).join('\\n');\nreturn [{ json: { goal } }];"
+      }
+    },
+    {
+      "id": "69643349-03ac-4e94-a7e6-1c2510f26c16",
+      "name": "Read what others say",
+      "type": "@automatio-ai/n8n-nodes-automatio.automatio",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "task",
+        "operation": "run",
+        "goal": "={{ $json.goal }}",
+        "waitForResult": true,
+        "options": {
+          "maxWaitMinutes": 20
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e2fde5c2-38b7-49e6-a122-b7d8d626e005",
+      "name": "List the pages to open",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The agent answers in text. Take the JSON out of it, or say why there is none.\nfunction readAnswer(item, listName) {\n  const task = item.json;\n  if (task.error) return { problem: String(task.error) };\n  if (task.timedOut) return { problem: 'The task still runs after the longest wait (task ' + task.taskId + ').' };\n  if (task.status !== 'completed') return { problem: 'The task ended as \"' + task.status + '\" (task ' + task.taskId + ').' };\n  const text = String(task.result ?? '');\n  const start = text.indexOf('{');\n  for (let end = text.indexOf('}', start); start >= 0 && end > 0; end = text.indexOf('}', end + 1)) {\n    try {\n      return { answer: JSON.parse(text.slice(start, end + 1)) };\n    } catch { /* this bracket was not the last one, try the next */ }\n  }\n  // One wrong sign spoils the whole JSON. Then keep every entry of the list that can be read on its own.\n  const pieces = listName ? text.match(/\\{[^{}]*\\}/g) ?? [] : [];\n  const entries = pieces.flatMap((piece) => { try { return [JSON.parse(piece)]; } catch { return []; } });\n  if (entries.length) return { answer: { [listName]: entries, not_checked: 'Part of the answer could not be read and was left out (task ' + task.taskId + ').' } };\n  return { problem: 'The answer was not in the expected form (task ' + task.taskId + ').' };\n}\n// Only public web addresses are opened, never one inside your own network.\nfunction publicUrl(value) {\n  const m = String(value ?? '').trim().match(/^https?:\\/\\/([^\\/:?#\\s]+)(:\\d+)?([\\/?#]\\S*)?$/i);\n  if (!m) return '';\n  const host = m[1].toLowerCase();\n  const isPublic = /\\.[a-z][a-z0-9-]*$/.test(host) && !/\\.(local|internal|localhost|lan|home|corp)$/.test(host) && !m[1].includes('@');\n  return isPublic ? m[0] : '';\n}\n\n// New findings from the agent, plus earlier ones that are still open: was the page corrected since?\nconst { problem, answer } = readAnswer($input.first(), 'wrong');\nconst own = $('Settings').first().json.website.replace(/^https?:\\/\\/(www\\.)?/, '').split('/')[0].toLowerCase();\nconst earlier = $('Read earlier findings').all().map((i) => i.json).filter((r) => r.finding_id);\nconst open = earlier.filter((r) => r.state === 'open');\nconst keyOf = (r) => (r.page_url + ' ' + r.fact).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 180);\nconst known = new Set(earlier.filter((r) => r.state !== 'corrected').map((r) => r.finding_id));\nconst fresh = (answer?.wrong ?? [])\n  .map((w) => ({ ...w, page_url: publicUrl(w.page_url) }))\n  .filter((w) => w.page_url && w.quote && w.fact && !w.page_url.toLowerCase().split('/')[2].endsWith(own))\n  .map((w) => ({ ...w, finding_id: keyOf(w), before: false }))\n  .filter((w, i, all) => !known.has(w.finding_id) && all.findIndex((x) => x.finding_id === w.finding_id) === i);\nconst list = [...open.map((r) => ({ ...r, before: true })), ...fresh];\nreturn (list.length ? list : [{ page_url: '' }]).map((json) => ({ json: { ...json, problem: problem ?? '', pages_read: answer?.pages_read?.length ?? null, not_checked: answer?.not_checked ?? '' } }));"
+      }
+    },
+    {
+      "id": "03670836-e1b3-40c4-abbb-b978880729e0",
+      "name": "Is there a page to open?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a05a3d35-75e2-46d9-aeee-1ccc238c1627",
+              "leftValue": "={{ !!$json.page_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a9b3d497-5ad1-4a8a-ab47-782e38f20bcf",
+      "name": "Open each page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "url": "={{ $json.page_url }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "page"
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "2e7da3b5-5bfe-4c06-a4c1-7f3debf5d570",
+      "name": "Sort the findings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Compare words only: no tags, no Markdown signs, no difference in quotes, dashes or spaces.\nconst plain = (text) => String(text ?? '')\n  .replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;|&#39;|&rsquo;|&lsquo;/g, \"'\").replace(/&quot;/g, '\"')\n  .replace(/\\\\u003c/gi, '<')\n  .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();\nconst contains = (page, quote) => {\n  const q = plain(quote);\n  return q.length >= 12 && (' ' + plain(page) + ' ').includes(' ' + q + ' ');\n};\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\nconst { company, website } = $('Settings').first().json;\nconst list = $('List the pages to open').all().map((i) => i.json);\nconst { problem, pages_read, not_checked } = list[0];\nconst today = $now.toFormat('yyyy-MM-dd');\nconst wrong = [], byHand = [], corrected = [], rows = [];\n\nlist.filter((r) => r.page_url).forEach((r, i) => {\n  const page = $input.all()[i]?.json?.page;\n  const readable = plain(page).length > 200;\n  const there = readable && contains(page, r.quote);\n  const row = { finding_id: r.finding_id, page_url: r.page_url, fact: r.fact, quote: r.quote, state: there ? 'open' : 'unconfirmed', found_on: r.found_on ?? today };\n  if (r.before) {\n    // An earlier finding counts as corrected only when the page could be read and the wrong passage is gone.\n    if (readable && !there) { corrected.push(r); rows.push({ ...row, state: 'corrected' }); }\n    return;\n  }\n  (there ? wrong : byHand).push(r);\n  rows.push(row);\n});\n\n// One block and one letter per page, however many mistakes it has.\nconst byPage = (items) => Object.values(items.reduce((all, r) => { (all[r.page_url] ??= []).push(r); return all; }, {}));\nconst letter = (items) => 'Hello,\\n\\nyour page ' + items[0].page_url + ' has information about ' + company + ' that is not correct.\\n'\n  + items.map((r) => '\\nIt says: \"' + r.quote + '\"\\nCorrect is: ' + r.fact + '\\n').join('')\n  + '\\nYou can check this at ' + website + '. Could you change it? Thank you.\\n' + company;\nconst block = (items) => '<div style=\"border-left:4px solid #b03a2e;padding:2px 14px;margin:18px 0\"><b>' + esc(items[0].page_title || items[0].page_url) + '</b><br><a href=\"' + esc(items[0].page_url) + '\">' + esc(items[0].page_url) + '</a><ul>'\n  + items.map((r) => '<li>It says: \"' + esc(r.quote) + '\"<br>True is: <b>' + esc(r.fact) + '</b></li>').join('') + '</ul>'\n  + (items.find((r) => r.how_to_correct) ? '<p>Way to correct it: ' + esc(items.find((r) => r.how_to_correct).how_to_correct) + '</p>' : '')\n  + '<pre style=\"background:#f4f4f4;padding:12px;white-space:pre-wrap;font-family:inherit\">' + esc(letter(items)) + '</pre></div>';\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:680px;font-size:15px;line-height:1.5\">'\n  + (problem ? '<p><b>The search did not work this time:</b> ' + esc(problem) + ' This says nothing about what other pages state.</p>' : (pages_read ? '<p>' + pages_read + ' pages read.</p>' : ''))\n  + (wrong.length ? '<h3>Wrong, and the passage is on the page</h3>' + byPage(wrong).map(block).join('') : '')\n  + (byHand.length ? '<h3>Look at these yourself</h3><p>The agent read this, but the passage was not found when the page was opened again.</p>' + byPage(byHand).map(block).join('') : '')\n  + (corrected.length ? '<h3>Corrected since last time</h3><ul>' + corrected.map((r) => '<li><a href=\"' + esc(r.page_url) + '\">' + esc(r.page_url) + '</a>: \"' + esc(r.quote) + '\" is gone</li>').join('') + '</ul>' : '')\n  + (not_checked ? '<p style=\"color:#555\">Not checked: ' + esc(not_checked) + '</p>' : '') + '</div>';\nconst found = wrong.length + byHand.length;\nconst parts = [found && found + ' new wrong ' + (found === 1 ? 'statement' : 'statements'), corrected.length && corrected.length + ' corrected'].filter(Boolean);\nreturn [{ json: { send: parts.length > 0 || !!problem, subject: parts.length ? 'What others say about ' + company + ': ' + parts.join(', ') : 'No check this month: what others say about ' + company, html, rows } }];"
+      }
+    },
+    {
+      "id": "231b14b6-fa13-4c55-ad4d-3898fd0adc75",
+      "name": "Is there anything to tell?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4efa72c6-9e0b-4ec0-ae8c-0ec72d787f1d",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "639ddff9-3b09-4b19-ab81-b86cc80e576b",
+      "name": "Send the list",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.email_from }}",
+        "toEmail": "={{ $('Settings').first().json.email_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "1a2951eb-e4ab-445f-acff-29336c02c0d3",
+      "name": "Take the findings sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Runs only after the mail went out, so nothing is marked as told when it was not.\nreturn $('Sort the findings').first().json.rows.map((json) => ({ json }));"
+      }
+    },
+    {
+      "id": "8247a218-e09f-49b8-a7ed-38de7f2d3ace",
+      "name": "Remember them",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "wrong_facts_about_us"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "finding_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.finding_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4431a900-90c9-419e-acde-4054d881dd40",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -480
+      ],
+      "parameters": {
+        "content": "### How it works\nFor founders and marketing teams. Directories, comparison pages and old reviews go on stating a price you dropped or a city you left, and people and AI assistants repeat it. Once a month an AI agent searches for pages that describe your company, reads them, and compares them with a short list of true facts you write.\n\nThe workflow then opens each page again and looks for the exact wrong passage, so you do not write to someone about a sentence that is not there. You get one mail with each page, what it says, what is true, and a correction ready to copy. Nothing is sent to anyone else.\n\nIt remembers open findings. Next month it opens those pages again and tells you which were corrected.\n\n### Setup\n1. Self-hosted n8n: install the community node `@automatio-ai/n8n-nodes-automatio` under Settings > Community nodes ([how to](https://docs.n8n.io/integrations/community-nodes/installation/)). Tested: 0.1.2 on n8n 2.50.\n2. Create a free account at [automatio.ai](https://automatio.ai) (1,000 credits, no card). Under Integrations > API Keys, generate a key with **Agent runs** ticked and use it in **Read what others say**.\n3. Add your SMTP credential in **Send the list**.\n4. In **Settings**, set company, website, one true fact per line, and both mail addresses.\n5. Run it once by hand. The memory table is created for you.\n\nIn our test one check of seven pages cost 165 credits. Pages that refuse automated readers land under \"Look at these yourself\".\n\n### Customization\nRaise the number of pages, or watch a product name instead of the company.",
+        "width": 500,
+        "height": 760
+      }
+    },
+    {
+      "id": "30f2836f-70cf-442c-af59-023a17e196fe",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ],
+      "parameters": {
+        "content": "## 1. What is true\nYour facts, and what was found before.",
+        "width": 880,
+        "height": 380,
+        "color": 7
+      }
+    },
+    {
+      "id": "a771a7c3-a492-40cd-a7ce-274a55a92354",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -260
+      ],
+      "parameters": {
+        "content": "## 2. Read and prove\nOne agent task. New findings and old open ones are then opened again to look for the exact passage.",
+        "width": 1080,
+        "height": 460,
+        "color": 7
+      }
+    },
+    {
+      "id": "daa93982-083b-458e-af14-34dbc379b80e",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1940,
+        -260
+      ],
+      "parameters": {
+        "content": "## 3. One mail to act on\nWrong pages with a correction to copy, and pages corrected since last time.",
+        "width": 1100,
+        "height": 460,
+        "color": 7
+      }
+    },
+    {
+      "id": "5e8ef70b-9d04-4ecb-adae-fd6b164c85d0",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        300
+      ],
+      "parameters": {
+        "content": "## The whole workflow\n![Workflow](https://raw.githubusercontent.com/automatio-co/n8n-nodes-automatio/main/templates/wrong-facts-about-you.png)",
+        "width": 500,
+        "height": 300,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "On the 1st of the month": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Create the memory table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the memory table": {
+      "main": [
+        [
+          {
+            "node": "Read earlier findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read earlier findings": {
+      "main": [
+        [
+          {
+            "node": "Write the task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the task": {
+      "main": [
+        [
+          {
+            "node": "Read what others say",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read what others say": {
+      "main": [
+        [
+          {
+            "node": "List the pages to open",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the pages to open": {
+      "main": [
+        [
+          {
+            "node": "Is there a page to open?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there a page to open?": {
+      "main": [
+        [
+          {
+            "node": "Open each page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sort the findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open each page": {
+      "main": [
+        [
+          {
+            "node": "Sort the findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort the findings": {
+      "main": [
+        [
+          {
+            "node": "Is there anything to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there anything to tell?": {
+      "main": [
+        [
+          {
+            "node": "Send the list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the list": {
+      "main": [
+        [
+          {
+            "node": "Take the findings sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take the findings sent": {
+      "main": [
+        [
+          {
+            "node": "Remember them",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

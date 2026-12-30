@@ -1,0 +1,697 @@
+{
+  "name": "Get warned before an API or service you depend on is switched off, with Automatio",
+  "nodes": [
+    {
+      "id": "3a1768a7-ec04-4e3f-a99a-125be709f903",
+      "name": "Research on the 1st of the month",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f82915c4-4186-44a4-a8a4-383243570778",
+      "name": "Reminders every day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "54336134-fda5-42e0-a132-2d771ef7c82e",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "732254e0-5c91-4d68-a565-b7311787df1e",
+              "name": "services",
+              "value": "OpenAI API | gpt-4o-audio-preview, Assistants API | https://developers.openai.com/api/docs/deprecations\nGitHub Actions | ubuntu-22.04 runners, actions/cache v3 | https://github.blog/changelog/",
+              "type": "string"
+            },
+            {
+              "id": "8445db81-0d15-409d-a793-2b53b4dd4a76",
+              "name": "remind_days",
+              "value": "60, 14, 3",
+              "type": "string"
+            },
+            {
+              "id": "5f16a968-9c7d-4e1b-a3b2-5b50e893f435",
+              "name": "email_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "cf49614d-5dae-4736-a8c0-24fe598ee0b9",
+              "name": "email_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "30f6115d-0d7d-44ff-accf-e199cfb85c1d",
+      "name": "Create the memory table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "api_shutdown_watch",
+        "columns": {
+          "column": [
+            {
+              "name": "notice_id",
+              "type": "string"
+            },
+            {
+              "name": "service",
+              "type": "string"
+            },
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "what_stops",
+              "type": "string"
+            },
+            {
+              "name": "stop_date",
+              "type": "string"
+            },
+            {
+              "name": "what_to_do",
+              "type": "string"
+            },
+            {
+              "name": "source_url",
+              "type": "string"
+            },
+            {
+              "name": "quote",
+              "type": "string"
+            },
+            {
+              "name": "last_reminder",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "5ecee652-514b-4880-a85f-960e28f13514",
+      "name": "Read notices already known",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "api_shutdown_watch"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "50afe88a-4789-4a04-ab0c-d51b89cc3988",
+      "name": "Is it research day?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bef663b0-54cb-4b01-a3d6-2e050c01e810",
+              "leftValue": "={{ $('Research on the 1st of the month').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "4e0b612c-58fb-4e60-a738-06f277021081",
+      "name": "Write one task per service",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// One line in Settings = one service = one task for the agent.\nconst known = $('Read notices already known').all().map((i) => i.json).filter((r) => r.notice_id);\nconst lines = String($('Settings').first().json.services).split('\\n').map((l) => l.trim()).filter(Boolean);\nif (!lines.length) throw new Error('Settings > services is empty. Write one service per line.');\nconst today = $now.toFormat('yyyy-MM-dd');\nconst since = $now.minus({ months: 12 }).toFormat('yyyy-MM-dd');\n\nreturn lines.map((line) => {\n  const [service, uses, page] = line.split('|').map((part) => (part ?? '').trim());\n  const mine = known.filter((r) => r.service === service)\n    .map((r) => ({ notice_id: r.notice_id, title: r.title, stop_date: r.stop_date }));\n  const goal = [\n    'Today is ' + today + '. A team depends on this service: ' + service + '.',\n    'What they use from it: ' + (uses || 'not stated, so look at the service as a whole') + '.',\n    page ? 'Start at this official page: ' + page : 'Find the official changelog, deprecation or lifecycle page first.',\n    '',\n    'Find official notices that something they use will be switched off, retired, or changed in a way that breaks existing use, with a stop date after ' + since + '. Include what has already stopped since then: the team may not have noticed.',\n    'Only the service\\'s own pages count as a source, not blogs or news. Follow links from the overview page to the detailed notice when there is one.',\n    'Report only what touches the things they use. If a product they use has several stop dates, report the date that applies to them.',\n    '',\n    'Notices already on file: ' + JSON.stringify(mine),\n    'When you find one of these again, give its notice_id back with the date the page shows now. For a new notice leave notice_id empty.',\n    '',\n    'Answer with JSON only, no other text:',\n    '{\"notices\":[{\"notice_id\":\"\",\"title\":\"short name of what ends\",\"what_stops\":\"one or two plain sentences\",\"stop_date\":\"YYYY-MM-DD\",\"what_to_do\":\"the next step the official page recommends\",\"source_url\":\"the page that states the date\",\"quote\":\"one short passage of 8 to 25 words from that page that states what ends, copied exactly, letter by letter\"}],\"not_checked\":\"what you could not check and why, in one sentence, or empty\"}',\n    'Inside a text use single quotes, never double quotes, so that the JSON stays valid.',\n    'If nothing they use is affected, answer with an empty notices list. Never guess a date. A notice without a date on an official page is left out.',\n  ].join('\\n');\n  return { json: { service, goal } };\n});"
+      }
+    },
+    {
+      "id": "e3b3cf4a-3a8b-43c5-a9ea-f1b7f69484c7",
+      "name": "Research official notices",
+      "type": "@automatio-ai/n8n-nodes-automatio.automatio",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "resource": "task",
+        "operation": "run",
+        "goal": "={{ $json.goal }}",
+        "waitForResult": true,
+        "options": {
+          "maxWaitMinutes": 20
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "08422e7b-96a0-483d-a57b-68451bf5fb87",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// The agent answers in text. Take the JSON out of it, or say why there is none.\nfunction readAnswer(item, listName) {\n  const task = item.json;\n  if (task.error) return { problem: String(task.error) };\n  if (task.timedOut) return { problem: 'The task still runs after the longest wait (task ' + task.taskId + ').' };\n  if (task.status !== 'completed') return { problem: 'The task ended as \"' + task.status + '\" (task ' + task.taskId + ').' };\n  const text = String(task.result ?? '');\n  const start = text.indexOf('{');\n  for (let end = text.indexOf('}', start); start >= 0 && end > 0; end = text.indexOf('}', end + 1)) {\n    try {\n      return { answer: JSON.parse(text.slice(start, end + 1)) };\n    } catch { /* this bracket was not the last one, try the next */ }\n  }\n  // One wrong sign spoils the whole JSON. Then keep every entry of the list that can be read on its own.\n  const pieces = listName ? text.match(/\\{[^{}]*\\}/g) ?? [] : [];\n  const entries = pieces.flatMap((piece) => { try { return [JSON.parse(piece)]; } catch { return []; } });\n  if (entries.length) return { answer: { [listName]: entries, not_checked: 'Part of the answer could not be read and was left out (task ' + task.taskId + ').' } };\n  return { problem: 'The answer was not in the expected form (task ' + task.taskId + ').' };\n}\n// Only public web addresses are opened, never one inside your own network.\nfunction publicUrl(value) {\n  const m = String(value ?? '').trim().match(/^https?:\\/\\/([^\\/:?#\\s]+)(:\\d+)?([\\/?#]\\S*)?$/i);\n  if (!m) return '';\n  const host = m[1].toLowerCase();\n  const isPublic = /\\.[a-z][a-z0-9-]*$/.test(host) && !/\\.(local|internal|localhost|lan|home|corp)$/.test(host) && !m[1].includes('@');\n  return isPublic ? m[0] : '';\n}\n\n// A usable notice has a title, a real date and a public source page.\nconst services = $('Write one task per service').all().map((i) => i.json.service);\nconst notices = [];\n$input.all().forEach((item, i) => {\n  for (const n of readAnswer(item, 'notices').answer?.notices ?? []) {\n    const source_url = publicUrl(n.source_url);\n    const realDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(n.stop_date ?? '') && !Number.isNaN(Date.parse(n.stop_date));\n    if (n.title && realDate && source_url) notices.push({ json: { ...n, service: services[i], source_url } });\n  }\n});\nreturn notices.length ? notices : [{ json: { source_url: '' } }];"
+      }
+    },
+    {
+      "id": "1b228fb9-3f10-469b-a83e-85d096b41be5",
+      "name": "Is there a page to open?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9a6466e6-0a3c-407f-a73e-019f7e912ee4",
+              "leftValue": "={{ !!$json.source_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0966a730-1c0d-49ea-a214-190b1dd7b02c",
+      "name": "Open the source page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -200
+      ],
+      "parameters": {
+        "url": "={{ $json.source_url }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "page"
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "393c05b9-a6d2-41fd-a607-ce743f695dd2",
+      "name": "Compare with what is known",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The agent answers in text. Take the JSON out of it, or say why there is none.\nfunction readAnswer(item, listName) {\n  const task = item.json;\n  if (task.error) return { problem: String(task.error) };\n  if (task.timedOut) return { problem: 'The task still runs after the longest wait (task ' + task.taskId + ').' };\n  if (task.status !== 'completed') return { problem: 'The task ended as \"' + task.status + '\" (task ' + task.taskId + ').' };\n  const text = String(task.result ?? '');\n  const start = text.indexOf('{');\n  for (let end = text.indexOf('}', start); start >= 0 && end > 0; end = text.indexOf('}', end + 1)) {\n    try {\n      return { answer: JSON.parse(text.slice(start, end + 1)) };\n    } catch { /* this bracket was not the last one, try the next */ }\n  }\n  // One wrong sign spoils the whole JSON. Then keep every entry of the list that can be read on its own.\n  const pieces = listName ? text.match(/\\{[^{}]*\\}/g) ?? [] : [];\n  const entries = pieces.flatMap((piece) => { try { return [JSON.parse(piece)]; } catch { return []; } });\n  if (entries.length) return { answer: { [listName]: entries, not_checked: 'Part of the answer could not be read and was left out (task ' + task.taskId + ').' } };\n  return { problem: 'The answer was not in the expected form (task ' + task.taskId + ').' };\n}\n// Compare words only: no tags, no Markdown signs, no difference in quotes, dashes or spaces.\nconst plain = (text) => String(text ?? '')\n  .replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;|&#39;|&rsquo;|&lsquo;/g, \"'\").replace(/&quot;/g, '\"')\n  .replace(/\\\\u003c/gi, '<')\n  .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();\nconst contains = (page, quote) => {\n  const q = plain(quote);\n  return q.length >= 12 && (' ' + plain(page) + ' ').includes(' ' + q + ' ');\n};\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\nconst settings = $('Settings').first().json;\nconst today = $now.startOf('day');\nconst daysTo = (date) => Math.round(DateTime.fromISO(date, { zone: today.zone }).diff(today, 'days').days);\nconst steps = String(settings.remind_days).split(',').map(Number).filter((n) => n > 0).sort((a, b) => a - b);\nconst known = new Map($('Read notices already known').all().map((i) => i.json).filter((r) => r.notice_id).map((r) => [r.notice_id, r]));\nconst researched = $('Research official notices').isExecuted;\nconst found = !researched ? [] : $('Check the answers').all().map((i) => i.json).filter((n) => n.source_url);\nconst pages = found.length ? $input.all() : [];\nconst news = [], seen = new Set();\n\n// The reminder step a notice is in: 14 days left with steps 60, 14, 3 is step \"14\".\nconst stepOf = (days) => days < 0 ? 'ended' : String(steps.find((s) => days <= s) ?? '');\n\nfound.forEach((n, i) => {\n  const before = known.get(n.notice_id);\n  const id = before ? n.notice_id : (n.service + ' ' + n.title + ' ' + n.stop_date).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 90);\n  if (seen.has(id)) return;\n  seen.add(id);\n  const same = before ?? known.get(id);\n  const days = daysTo(n.stop_date), step = stepOf(days);\n  const inPage = contains(pages[i]?.json?.page, n.quote);\n  let reason = '';\n  if (!same) reason = 'New';\n  else if (same.stop_date !== n.stop_date) reason = 'Date moved, it was ' + same.stop_date;\n  else if (step && step !== same.last_reminder) reason = 'Reminder';\n  if (reason) news.push({ ...n, notice_id: id, days, reason, inPage, last_reminder: step });\n});\n\n// Known notices keep their reminders, also in a week when the agent does not return them.\nfor (const r of known.values()) {\n  if (seen.has(r.notice_id) || !r.stop_date) continue;\n  const days = daysTo(r.stop_date), step = stepOf(days);\n  if (days >= 0 && step && step !== r.last_reminder) news.push({ ...r, days, reason: 'Reminder', inPage: null, last_reminder: step });\n}\n\n// A failed task and a part the agent could not check are both named in the mail.\nconst services = !researched ? [] : $('Write one task per service').all().map((i) => i.json.service);\nconst failed = !researched ? [] : $('Research official notices').all().map((item, i) => {\n  const { problem, answer } = readAnswer(item, 'notices');\n  return { service: services[i], failed: !!problem, problem: problem ?? String(answer.not_checked ?? '').trim() };\n}).filter((f) => f.problem);\nconst left = (days) => days < 0 ? 'ended ' + -days + ' days ago' : days === 0 ? 'ends today' : 'ends in ' + days + ' days';\nnews.sort((a, b) => a.days - b.days);\n\nconst card = (n) => '<div style=\"border-left:4px solid ' + (n.days <= 14 ? '#c0392b' : n.days <= 60 ? '#d68910' : '#2e86c1') + ';padding:4px 14px;margin:18px 0\">'\n  + '<b>' + esc(n.service) + ': ' + esc(n.title) + '</b><br>'\n  + esc(n.stop_date) + ', ' + left(n.days) + '. ' + esc(n.reason) + '.<br>'\n  + '<p>' + esc(n.what_stops) + '</p><p><b>Next step:</b> ' + esc(n.what_to_do) + '</p>'\n  + '<p style=\"color:#555\">\"' + esc(n.quote) + '\"<br><a href=\"' + esc(n.source_url) + '\">' + esc(n.source_url) + '</a>'\n  + (n.inPage === false ? '<br><b>This sentence was not found when the page was opened again. Read the page before you act.</b>' : n.inPage ? '<br>The sentence was found on the page.' : '') + '</p></div>';\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:680px;font-size:15px;line-height:1.5\">'\n  + news.map(card).join('')\n  + (failed.length ? '<h3>Not fully checked this time</h3><ul>' + failed.map((f) => '<li><b>' + esc(f.service) + '</b>: ' + esc(f.problem) + '</li>').join('') + '</ul><p>No news about these services does not mean that nothing changed.</p>' : '')\n  + '</div>';\nconst subject = news.length\n  ? 'API watch: ' + news[0].title + ' ' + left(news[0].days) + (news.length > 1 ? ', and ' + (news.length - 1) + ' more' : '')\n  : 'API watch: ' + failed.length + ' of ' + services.length + ' services could not be fully checked';\nreturn [{ json: { send: news.length > 0 || failed.some((f) => f.failed), subject, html, news } }];"
+      }
+    },
+    {
+      "id": "c0841042-35a6-480f-a462-d7d36762fbf6",
+      "name": "Is there anything to tell?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4efa72c6-9e0b-4ec0-ae8c-0ec72d787f1d",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c6748134-750e-43f0-a289-c29f9122842c",
+      "name": "Send the warning",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2640,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.email_from }}",
+        "toEmail": "={{ $('Settings').first().json.email_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "4dad68b8-63cc-43e0-aea5-ce2e71053ba7",
+      "name": "Take the notices sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Runs only after the mail went out, so a notice is never marked as told when it was not.\nreturn $('Compare with what is known').first().json.news.map((n) => ({ json: {\n  notice_id: n.notice_id, service: n.service, title: n.title, what_stops: n.what_stops, stop_date: n.stop_date,\n  what_to_do: n.what_to_do, source_url: n.source_url, quote: n.quote, last_reminder: n.last_reminder,\n} }));"
+      }
+    },
+    {
+      "id": "b2d6a511-5ed1-4db3-a06c-6294487ade9c",
+      "name": "Remember them",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "api_shutdown_watch"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "notice_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.notice_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "32b19b10-ac7b-4e08-ab2c-a12d08683c40",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -460
+      ],
+      "parameters": {
+        "content": "### How it works\nFor teams whose product or automations depend on other companies' APIs. Once a month an AI agent goes through the official changelog and lifecycle pages of each service you list, follows the links to the detailed notices, and looks only for things you use that will be switched off, or already were.\n\nThe workflow does not take the agent's word for it: it opens every source page again and checks that the quoted sentence is really there. It remembers what it told you. You get one mail for a new notice, one when a date moves, and reminders 60, 14 and 3 days before the end. A service that could not be checked is named in the mail.\n\n### Setup\n1. Self-hosted n8n: install the community node `@automatio-ai/n8n-nodes-automatio` under Settings > Community nodes ([how to](https://docs.n8n.io/integrations/community-nodes/installation/)). Tested: 0.1.2 on n8n 2.50.\n2. Create a free account at [automatio.ai](https://automatio.ai) (1,000 credits, no card). Under Integrations > API Keys, generate a key with **Agent runs** ticked and use it in **Research official notices**.\n3. Add your SMTP credential in **Send the warning**.\n4. In **Settings**, write one service per line: name | what you use | official page (optional). Set both mail addresses.\n5. Run it by hand from **Research on the 1st of the month**. The memory table is created for you.\n\nIn our test one service cost about 250 credits per check. Reminder days cost none.\n\n### Customization\nChange the reminder days, or send to a chat or ticket system instead of mail.",
+        "width": 500,
+        "height": 740
+      }
+    },
+    {
+      "id": "a0e0c243-e06b-49ac-a529-48f08abfe389",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "parameters": {
+        "content": "## 1. What you depend on\nYour list, and the notices already told. On most days only reminders are checked, without the agent.",
+        "width": 1080,
+        "height": 540,
+        "color": 7
+      }
+    },
+    {
+      "id": "f3dd2c43-45dd-4ca6-aa8e-6e14a49d3135",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -380
+      ],
+      "parameters": {
+        "content": "## 2. Research and proof\nOne agent task per service. A failed task becomes a line in the mail. Each source page is opened again to look for the quoted sentence. Some sites refuse this, and the mail then says so.",
+        "width": 1080,
+        "height": 480,
+        "color": 7
+      }
+    },
+    {
+      "id": "ba2827a5-f94e-43fd-a812-2045ad6cf34b",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        -260
+      ],
+      "parameters": {
+        "content": "## 3. Tell only what is new\nNew notice, moved date or reminder. Notices are saved after the mail is sent, so nothing is lost when sending fails.",
+        "width": 1080,
+        "height": 480,
+        "color": 7
+      }
+    },
+    {
+      "id": "735baffc-fea9-476e-a959-f4a2faa2009f",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        300
+      ],
+      "parameters": {
+        "content": "## The whole workflow\n![Workflow](https://raw.githubusercontent.com/automatio-co/n8n-nodes-automatio/main/templates/api-shutdown-watch.png)",
+        "width": 500,
+        "height": 300,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "Reminders every day": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it research day?": {
+      "main": [
+        [
+          {
+            "node": "Write one task per service",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compare with what is known",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research on the 1st of the month": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Create the memory table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the memory table": {
+      "main": [
+        [
+          {
+            "node": "Read notices already known",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read notices already known": {
+      "main": [
+        [
+          {
+            "node": "Is it research day?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write one task per service": {
+      "main": [
+        [
+          {
+            "node": "Research official notices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research official notices": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the answers": {
+      "main": [
+        [
+          {
+            "node": "Is there a page to open?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there a page to open?": {
+      "main": [
+        [
+          {
+            "node": "Open the source page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compare with what is known",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open the source page": {
+      "main": [
+        [
+          {
+            "node": "Compare with what is known",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare with what is known": {
+      "main": [
+        [
+          {
+            "node": "Is there anything to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there anything to tell?": {
+      "main": [
+        [
+          {
+            "node": "Send the warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the warning": {
+      "main": [
+        [
+          {
+            "node": "Take the notices sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take the notices sent": {
+      "main": [
+        [
+          {
+            "node": "Remember them",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

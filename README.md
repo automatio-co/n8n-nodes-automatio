@@ -56,6 +56,10 @@ The output is one item:
 - **Retries.** When n8n tries the same item of the same execution again, no second task starts.
 - **Status.** `completed`, `failed`, `cancelled`, `awaiting_input` or `running`. A failed task is an n8n error.
 
+## Templates
+
+Four ready workflows are in [templates](templates): a claim check for draft articles, a daily walk through your own sign-up, a warning before an API you use is switched off, and a search for pages with wrong facts about your company.
+
 ## Compatibility
 
 Built with n8n Nodes API version 1. It has no runtime dependencies.
