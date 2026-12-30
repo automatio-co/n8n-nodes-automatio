@@ -1,0 +1,702 @@
+{
+  "name": "Walk through your own sign-up as a visitor every morning and hear where it broke, with Automatio",
+  "nodes": [
+    {
+      "id": "4ebc2cb1-8395-47de-af22-103337e5d358",
+      "name": "Every morning at 6",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5d03ef5-3955-40f8-a2e4-9e4578c127aa",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "503feb36-491c-463d-a218-35337ae4598e",
+              "name": "start_url",
+              "value": "https://www.example.com",
+              "type": "string"
+            },
+            {
+              "id": "9a30535e-3a82-4898-a87a-544843b98507",
+              "name": "journey",
+              "value": "Find out what the product costs, choose the smallest paid plan and get to the page where an account is created.",
+              "type": "string"
+            },
+            {
+              "id": "2f822837-8a73-4ee1-a510-b56deb30315c",
+              "name": "stop_at",
+              "value": "The page with the empty sign-up form is visible, with a field for an email address and a button that can be pressed.",
+              "type": "string"
+            },
+            {
+              "id": "0f64ba31-8ea3-4f00-a25a-2bcb7647dff6",
+              "name": "email_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "afb9b115-ddf6-4285-a45e-7abedf9e1b15",
+              "name": "email_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "de3381bf-42d7-4bff-ad55-d91c17ce59a2",
+      "name": "Create the memory table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "visitor_walkthrough",
+        "columns": {
+          "column": [
+            {
+              "name": "start_url",
+              "type": "string"
+            },
+            {
+              "name": "state",
+              "type": "string"
+            },
+            {
+              "name": "since",
+              "type": "string"
+            },
+            {
+              "name": "stuck_at",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "8d206d4b-5f44-4ff6-af95-40eb2ba5c5ff",
+      "name": "Read yesterday's state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "visitor_walkthrough"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "start_url",
+              "condition": "eq",
+              "keyValue": "={{ $('Settings').first().json.start_url }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a7483903-c41b-4794-a02b-c6d7b4d54553",
+      "name": "Visit the site",
+      "type": "@automatio-ai/n8n-nodes-automatio.automatio",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "task",
+        "operation": "run",
+        "goal": "=Today is {{ $now.toFormat('yyyy-MM-dd') }}. Open a real browser and go through this website as a new visitor who has never seen it: {{ $('Settings').first().json.start_url }}\n\nWhat the visitor wants: {{ $('Settings').first().json.journey }}\nStop here, and count the journey as working when you get there: {{ $('Settings').first().json.stop_at }}\n\nRules: use only what a visitor can see and press. Do not guess an address when a button does not work: that is the finding. Accept or close a cookie notice like a visitor would. Never pay, never create an account, never send a form unless the journey says so. If something does not react, wait 10 seconds and try it once more before you call it broken.\n\nAnswer with JSON only, no other text:\n{\"reached_the_end\":true,\"steps\":[{\"did\":\"what you did, in one short sentence\",\"saw\":\"what the page showed after it\",\"worked\":true}],\"stuck_at\":\"where and why it stopped, in one or two plain sentences, or empty\",\"stuck_url\":\"the address of the page where it stopped, or empty\",\"rough_spots\":[\"things that worked but would make a visitor hesitate, at most 3\"]}\nInside a text use single quotes, never double quotes, so that the JSON stays valid.",
+        "waitForResult": true,
+        "options": {
+          "maxWaitMinutes": 15
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "2894f8af-cce3-4623-aec9-ff860b6ce88a",
+      "name": "Did the visitor get there?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The agent answers in text. Take the JSON out of it, or say why there is none.\nfunction readAnswer(item, listName) {\n  const task = item.json;\n  if (task.error) return { problem: String(task.error) };\n  if (task.timedOut) return { problem: 'The task still runs after the longest wait (task ' + task.taskId + ').' };\n  if (task.status !== 'completed') return { problem: 'The task ended as \"' + task.status + '\" (task ' + task.taskId + ').' };\n  const text = String(task.result ?? '');\n  const start = text.indexOf('{');\n  for (let end = text.indexOf('}', start); start >= 0 && end > 0; end = text.indexOf('}', end + 1)) {\n    try {\n      return { answer: JSON.parse(text.slice(start, end + 1)) };\n    } catch { /* this bracket was not the last one, try the next */ }\n  }\n  // One wrong sign spoils the whole JSON. Then keep every entry of the list that can be read on its own.\n  const pieces = listName ? text.match(/\\{[^{}]*\\}/g) ?? [] : [];\n  const entries = pieces.flatMap((piece) => { try { return [JSON.parse(piece)]; } catch { return []; } });\n  if (entries.length) return { answer: { [listName]: entries, not_checked: 'Part of the answer could not be read and was left out (task ' + task.taskId + ').' } };\n  return { problem: 'The answer was not in the expected form (task ' + task.taskId + ').' };\n}\n// Only public web addresses are opened, never one inside your own network.\nfunction publicUrl(value) {\n  const m = String(value ?? '').trim().match(/^https?:\\/\\/([^\\/:?#\\s]+)(:\\d+)?([\\/?#]\\S*)?$/i);\n  if (!m) return '';\n  const host = m[1].toLowerCase();\n  const isPublic = /\\.[a-z][a-z0-9-]*$/.test(host) && !/\\.(local|internal|localhost|lan|home|corp)$/.test(host) && !m[1].includes('@');\n  return isPublic ? m[0] : '';\n}\n\n// ok = the visitor got to the end, broken = the visitor got stuck, unknown = the visit itself failed.\nconst { problem, answer } = readAnswer($input.first());\nif (problem || typeof answer?.reached_the_end !== 'boolean') return [{ json: { state: 'unknown', problem: problem ?? 'The answer had no result.', steps: [], rough_spots: [] } }];\nreturn [{ json: {\n  state: answer.reached_the_end ? 'ok' : 'broken',\n  steps: Array.isArray(answer.steps) ? answer.steps : [], rough_spots: Array.isArray(answer.rough_spots) ? answer.rough_spots : [],\n  stuck_at: answer.stuck_at || '', stuck_url: publicUrl(answer.stuck_url) || publicUrl($('Settings').first().json.start_url),\n} }];"
+      }
+    },
+    {
+      "id": "4982a1b6-ef37-4c17-a681-eae1d269b148",
+      "name": "Did it work?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "da652e9c-b0c2-4d68-ab22-4fd1c419fb29",
+              "leftValue": "={{ $json.state === 'ok' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "89b4dce1-4b34-4f78-a263-c9ab4ae4bec7",
+      "name": "Visit it a second time",
+      "type": "@automatio-ai/n8n-nodes-automatio.automatio",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        140
+      ],
+      "parameters": {
+        "resource": "task",
+        "operation": "run",
+        "goal": "=Today is {{ $now.toFormat('yyyy-MM-dd') }}. Open a real browser and go through this website as a new visitor who has never seen it: {{ $('Settings').first().json.start_url }}\n\nWhat the visitor wants: {{ $('Settings').first().json.journey }}\nStop here, and count the journey as working when you get there: {{ $('Settings').first().json.stop_at }}\n\nRules: use only what a visitor can see and press. Do not guess an address when a button does not work: that is the finding. Accept or close a cookie notice like a visitor would. Never pay, never create an account, never send a form unless the journey says so. If something does not react, wait 10 seconds and try it once more before you call it broken.\nThis is a second look. An earlier visit ended with a problem. Go through the whole journey again from the start, with fresh eyes.\n\nAnswer with JSON only, no other text:\n{\"reached_the_end\":true,\"steps\":[{\"did\":\"what you did, in one short sentence\",\"saw\":\"what the page showed after it\",\"worked\":true}],\"stuck_at\":\"where and why it stopped, in one or two plain sentences, or empty\",\"stuck_url\":\"the address of the page where it stopped, or empty\",\"rough_spots\":[\"things that worked but would make a visitor hesitate, at most 3\"]}\nInside a text use single quotes, never double quotes, so that the JSON stays valid.",
+        "waitForResult": true,
+        "options": {
+          "maxWaitMinutes": 15
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "4d3015db-7fae-4154-a52d-9dc3dd50f7ea",
+      "name": "Did the second visit get there?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        140
+      ],
+      "parameters": {
+        "jsCode": "// The agent answers in text. Take the JSON out of it, or say why there is none.\nfunction readAnswer(item, listName) {\n  const task = item.json;\n  if (task.error) return { problem: String(task.error) };\n  if (task.timedOut) return { problem: 'The task still runs after the longest wait (task ' + task.taskId + ').' };\n  if (task.status !== 'completed') return { problem: 'The task ended as \"' + task.status + '\" (task ' + task.taskId + ').' };\n  const text = String(task.result ?? '');\n  const start = text.indexOf('{');\n  for (let end = text.indexOf('}', start); start >= 0 && end > 0; end = text.indexOf('}', end + 1)) {\n    try {\n      return { answer: JSON.parse(text.slice(start, end + 1)) };\n    } catch { /* this bracket was not the last one, try the next */ }\n  }\n  // One wrong sign spoils the whole JSON. Then keep every entry of the list that can be read on its own.\n  const pieces = listName ? text.match(/\\{[^{}]*\\}/g) ?? [] : [];\n  const entries = pieces.flatMap((piece) => { try { return [JSON.parse(piece)]; } catch { return []; } });\n  if (entries.length) return { answer: { [listName]: entries, not_checked: 'Part of the answer could not be read and was left out (task ' + task.taskId + ').' } };\n  return { problem: 'The answer was not in the expected form (task ' + task.taskId + ').' };\n}\n// Only public web addresses are opened, never one inside your own network.\nfunction publicUrl(value) {\n  const m = String(value ?? '').trim().match(/^https?:\\/\\/([^\\/:?#\\s]+)(:\\d+)?([\\/?#]\\S*)?$/i);\n  if (!m) return '';\n  const host = m[1].toLowerCase();\n  const isPublic = /\\.[a-z][a-z0-9-]*$/.test(host) && !/\\.(local|internal|localhost|lan|home|corp)$/.test(host) && !m[1].includes('@');\n  return isPublic ? m[0] : '';\n}\n\n// ok = the visitor got to the end, broken = the visitor got stuck, unknown = the visit itself failed.\nconst { problem, answer } = readAnswer($input.first());\nif (problem || typeof answer?.reached_the_end !== 'boolean') return [{ json: { state: 'unknown', problem: problem ?? 'The answer had no result.', steps: [], rough_spots: [] } }];\nreturn [{ json: {\n  state: answer.reached_the_end ? 'ok' : 'broken',\n  steps: Array.isArray(answer.steps) ? answer.steps : [], rough_spots: Array.isArray(answer.rough_spots) ? answer.rough_spots : [],\n  stuck_at: answer.stuck_at || '', stuck_url: publicUrl(answer.stuck_url) || publicUrl($('Settings').first().json.start_url),\n} }];"
+      }
+    },
+    {
+      "id": "158737ab-2e14-4c74-a374-0191c69d7b1b",
+      "name": "Is it really broken?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1a5f9ebe-c4fc-430c-ae76-961726ced8fb",
+              "leftValue": "={{ $json.state === 'broken' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fbca3e50-9330-41d4-a318-fca1d1e1a6a7",
+      "name": "Take a picture of that page",
+      "type": "@automatio-ai/n8n-nodes-automatio.automatio",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        60
+      ],
+      "parameters": {
+        "resource": "webPage",
+        "operation": "screenshot",
+        "url": "={{ $json.stuck_url }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f9ce4704-e477-41d5-ab96-da838089982e",
+      "name": "Write the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\nconst { start_url } = $('Settings').first().json;\nconst before = $(\"Read yesterday's state\").first()?.json ?? {};\nconst twice = $('Did the second visit get there?').isExecuted;\nconst visit = twice ? $('Did the second visit get there?').first().json : $('Did the visitor get there?').first().json;\nconst picture = $('Take a picture of that page').isExecuted ? $('Take a picture of that page').first().json : {};\nconst pictureUrl = picture.screenshotUrl ?? '';\nconst today = $now.toFormat('yyyy-MM-dd');\nconst site = start_url.replace(/^https?:\\/\\/(www\\.)?/, '').replace(/\\/$/, '');\n\n// A mail goes out when the state changes, and every day while it is broken. A failed visit is never called a broken site.\nlet subject = '';\nif (visit.state === 'broken') subject = 'Visitors get stuck on ' + site + (before.state === 'broken' ? ', since ' + before.since : '');\nif (visit.state === 'ok' && before.state === 'broken') subject = 'Working again: ' + site;\nif (visit.state === 'unknown') subject = 'No check today for ' + site;\n\nconst list = visit.steps.map((s) => '<li style=\"margin:6px 0\">' + (s.worked === false ? '<b style=\"color:#b03a2e\">Stopped:</b> ' : '') + esc(s.did) + '<br><span style=\"color:#555\">' + esc(s.saw) + '</span></li>').join('');\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:680px;font-size:15px;line-height:1.5\">'\n  + (visit.state === 'broken' ? '<p><b>' + esc(visit.stuck_at || 'The visitor did not reach the end.') + '</b></p><p>Two separate visits ended without reaching the goal. Page: <a href=\"' + esc(visit.stuck_url) + '\">' + esc(visit.stuck_url) + '</a></p>' : '')\n  + (visit.state === 'ok' ? '<p>The visitor got to the end again. It was broken since ' + esc(before.since) + ': ' + esc(before.stuck_at) + '</p>' : '')\n  + (visit.state === 'unknown' ? '<p>The visit could not be done, so this says nothing about your website.</p><p>' + esc(visit.problem) + '</p>' : '')\n  + (list ? '<h3>What the visitor did</h3><ol>' + list + '</ol>' : '')\n  + (visit.rough_spots.length ? '<h3>What made the visitor hesitate</h3><ul>' + visit.rough_spots.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' : '')\n  + (/^https:\\/\\//.test(pictureUrl) ? '<p>The page, opened fresh:</p><img src=\"' + esc(pictureUrl) + '\" alt=\"The page where the visit stopped\" style=\"max-width:100%;border:1px solid #ddd\">' : '') + '</div>';\n\nreturn [{ json: {\n  send: subject !== '', subject, html,\n  row: visit.state === 'unknown' ? null : { start_url, state: visit.state, since: before.state === visit.state ? before.since : today, stuck_at: visit.stuck_at },\n} }];"
+      }
+    },
+    {
+      "id": "453f73b1-3fd2-40ea-acae-6200ab8fc90f",
+      "name": "Is there anything to tell?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4efa72c6-9e0b-4ec0-ae8c-0ec72d787f1d",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "50914f68-4ec2-4f03-a3bd-aca0e4d2e2f0",
+      "name": "Send the report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2860,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.email_from }}",
+        "toEmail": "={{ $('Settings').first().json.email_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "6426f08b-4a62-49df-ad8b-a2eedd08b469",
+      "name": "Keep only a real result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// A visit that failed tells nothing about the site, so the last known state stays.\nconst { row } = $('Write the report').first().json;\nreturn row ? [{ json: row }] : [];"
+      }
+    },
+    {
+      "id": "e8b0aefe-1b15-4ce3-a61b-2e096a69d850",
+      "name": "Remember today's state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "visitor_walkthrough"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "start_url",
+              "condition": "eq",
+              "keyValue": "={{ $json.start_url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf65a9aa-8c61-4489-a690-2b0bc5f1045c",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -520
+      ],
+      "parameters": {
+        "content": "### How it works\nFor anyone whose website has to win customers while nobody is watching. An uptime check says the page loads. This one says whether a person can still get through it. Every morning an AI agent opens your site in a real browser, follows the journey you describe in plain words, presses what a visitor would press, and stops before anything is sent or paid.\n\nIf it gets stuck, a second visit starts from zero. Only when both visits fail do you get a mail: each step, where it stopped, a picture of that page, and what made the visitor hesitate. You also hear when it works again. A visit that could not be done is reported as exactly that, never as a broken site.\n\n### Setup\n1. Self-hosted n8n: install the community node `@automatio-ai/n8n-nodes-automatio` under Settings > Community nodes ([how to](https://docs.n8n.io/integrations/community-nodes/installation/)). Tested: 0.1.2 on n8n 2.50.\n2. Create a free account at [automatio.ai](https://automatio.ai) (1,000 credits, no card). Under Integrations > API Keys, generate a key with **Agent runs** and **Data tools** ticked. If you limit what its agent may use, keep the browser allowed. Use the key in the three Automatio nodes.\n3. Add your SMTP credential in **Send the report**.\n4. In **Settings**, set your address, the journey, where to stop, and both mail addresses.\n5. Run it once by hand. The memory table is created for you.\n\nIn our tests one visit cost 100 to 310 credits and took one to two minutes. Test only a website you own or may test.\n\n### Customization\nCopy the workflow for a second journey, for example the contact form or the checkout up to the payment page.",
+        "width": 500,
+        "height": 860
+      }
+    },
+    {
+      "id": "f46d40c9-12cc-4219-abe1-df75c6eb1240",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ],
+      "parameters": {
+        "content": "## 1. The journey\nYour words, and how it went yesterday.",
+        "width": 880,
+        "height": 400,
+        "color": 7
+      }
+    },
+    {
+      "id": "b8e6e50b-f190-4bc4-a27b-be0490fdd6d2",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -200
+      ],
+      "parameters": {
+        "content": "## 2. A visit in a real browser\nNo script and no selectors, so a redesign does not break the check.",
+        "width": 640,
+        "height": 400,
+        "color": 7
+      }
+    },
+    {
+      "id": "626dc072-d07a-4d9d-a55c-4a170cff8277",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. A second look\nRuns only after a problem, so one slow page does not wake you up.",
+        "width": 860,
+        "height": 400,
+        "color": 7
+      }
+    },
+    {
+      "id": "c36e34e5-1b65-4036-ad31-2c49f7338bf2",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2380,
+        -260
+      ],
+      "parameters": {
+        "content": "## 4. Tell and remember\nMail on a change, and daily while it is broken. A quiet morning means it works.",
+        "width": 1080,
+        "height": 460,
+        "color": 7
+      }
+    },
+    {
+      "id": "58a29391-a401-4adb-a571-6eee5532eb89",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        360
+      ],
+      "parameters": {
+        "content": "## The whole workflow\n![Workflow](https://raw.githubusercontent.com/automatio-co/n8n-nodes-automatio/main/templates/visitor-walkthrough.png)",
+        "width": 500,
+        "height": 300,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "Every morning at 6": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Create the memory table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the memory table": {
+      "main": [
+        [
+          {
+            "node": "Read yesterday's state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read yesterday's state": {
+      "main": [
+        [
+          {
+            "node": "Visit the site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visit the site": {
+      "main": [
+        [
+          {
+            "node": "Did the visitor get there?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the visitor get there?": {
+      "main": [
+        [
+          {
+            "node": "Did it work?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did it work?": {
+      "main": [
+        [
+          {
+            "node": "Write the report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Visit it a second time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the report": {
+      "main": [
+        [
+          {
+            "node": "Is there anything to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there anything to tell?": {
+      "main": [
+        [
+          {
+            "node": "Send the report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keep only a real result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the report": {
+      "main": [
+        [
+          {
+            "node": "Keep only a real result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only a real result": {
+      "main": [
+        [
+          {
+            "node": "Remember today's state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visit it a second time": {
+      "main": [
+        [
+          {
+            "node": "Did the second visit get there?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the second visit get there?": {
+      "main": [
+        [
+          {
+            "node": "Is it really broken?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it really broken?": {
+      "main": [
+        [
+          {
+            "node": "Take a picture of that page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take a picture of that page": {
+      "main": [
+        [
+          {
+            "node": "Write the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
