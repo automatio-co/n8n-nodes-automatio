@@ -45,11 +45,12 @@ export async function automatioRequest(
 		})) as IDataObject;
 	} catch (error) {
 		const refusal = refusalOf(error);
-		throw new NodeApiError(this.getNode(), error as JsonObject, {
-			itemIndex,
-			...(refusal.message ? { message: refusal.message } : {}),
-			...(refusal.action ? { description: refusal.action } : {}),
-		});
+		// n8n has often wrapped the error already, and then this gives that same
+		// error back and ignores a message passed here. So the words are set after.
+		const shown = new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+		if (refusal.message) shown.message = refusal.message;
+		if (refusal.action) shown.description = refusal.action;
+		throw shown;
 	}
 }
 

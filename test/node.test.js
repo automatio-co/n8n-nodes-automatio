@@ -1,5 +1,6 @@
 const { test, mock } = require('node:test');
 const assert = require('node:assert/strict');
+const { NodeApiError } = require('n8n-workflow');
 const { Automatio } = require('../dist/nodes/Automatio/Automatio.node.js');
 const { AutomatioApi } = require('../dist/credentials/AutomatioApi.credentials.js');
 
@@ -144,6 +145,16 @@ test('an API error keeps its status and message, and says where it is fixed', as
 		assert.equal(error.description, 'Credits are added on the plans page.');
 		return true;
 	});
+});
+
+test('the reason shows when n8n has wrapped the error first', async () => {
+	const answered = Object.assign(new Error('Request failed with status code 403'), {
+		response: { status: 403, data: { error: 'This API key does not have permission', remedy: { action: 'Make a key with Data tools.' } } },
+	});
+	const wrapped = new NodeApiError({ id: 'node-1', name: 'Automatio', type: 'automatio', typeVersion: 1 }, answered);
+	assert.notEqual(wrapped.message, 'This API key does not have permission');
+	const ctx = context({ resource: 'webSearch', operation: 'search', query: 'x', options: {} }, [wrapped]);
+	await assert.rejects(run(ctx), { message: 'This API key does not have permission', description: 'Make a key with Data tools.' });
 });
 
 test('canceling the execution stops the waiting', async () => {

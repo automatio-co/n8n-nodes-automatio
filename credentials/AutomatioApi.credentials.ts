@@ -13,7 +13,7 @@ export class AutomatioApi implements ICredentialType {
 
 	icon: Icon = { light: 'file:../icons/automatio.svg', dark: 'file:../icons/automatio.dark.svg' };
 
-	documentationUrl = 'https://github.com/automatio-co/n8n-nodes-automatio#credentials';
+	documentationUrl = 'https://automatio.ai/docs/integrations/n8n';
 
 	properties: INodeProperties[] = [
 		{
@@ -24,7 +24,7 @@ export class AutomatioApi implements ICredentialType {
 			required: true,
 			default: '',
 			description:
-				'Create a key in Automatio under Integrations > API Keys. Running tasks needs a key with the agent permission.',
+				'Create a key in Automatio under Integrations > API Keys. Tick "Agent runs" for tasks, and "Data tools" for web search, pages and screenshots.',
 		},
 	];
 

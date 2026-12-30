@@ -1,6 +1,6 @@
 {
 	"name": "@automatio-ai/n8n-nodes-automatio",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "n8n node for Automatio: run AI agent tasks, search the web, read pages and take screenshots",
 	"license": "MIT",
 	"homepage": "https://github.com/automatio-co/n8n-nodes-automatio#readme",
